@@ -3,14 +3,85 @@
 @layer base {
   :host,
   :root {
-    --gn-bg-base: #070b14;
-    --gn-bg-surface: #0f1626;
-    --gn-bg-elevated: #161f33;
-    --gn-border: rgba(148, 163, 184, 0.14);
-    --gn-primary: #7c3aed;
-    --gn-secondary: #2563eb;
+    --gn-bg-base: #080914;
+    --gn-bg-surface: #11152b;
+    --gn-bg-elevated: #171c3a;
+    --gn-border: rgba(139, 92, 246, 0.28);
+    --gn-primary: #8b5cf6;
+    --gn-secondary: #22d3ee;
+    --gn-accent: #f97316;
+    --gn-highlight: #22c55e;
+    --gn-cream: #fef3c7;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     color-scheme: dark;
+  }
+}
+
+.gn-font-pixel {
+  font-family: 'Press Start 2P', monospace;
+}
+
+.gn-font-retro {
+  font-family: 'VT323', monospace;
+}
+
+.gn-font-display {
+  font-family: 'Press Start 2P', 'Space Grotesk', monospace;
+}
+
+.gn-pixel-border {
+  border: 2px solid rgba(139, 92, 246, 0.55);
+  box-shadow:
+    0 0 0 2px rgba(8, 9, 20, 0.9),
+    0 4px 0 0 rgba(34, 211, 238, 0.22);
+}
+
+.gn-arcade-btn {
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  box-shadow: 0 3px 0 0 rgba(15, 23, 42, 0.95);
+}
+
+.gn-arcade-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 rgba(15, 23, 42, 0.95);
+}
+
+.gn-crt-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.025) 0px,
+    rgba(255, 255, 255, 0.025) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+.gn-retro-grid {
+  background-image:
+    linear-gradient(to right, rgba(139, 92, 246, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 211, 238, 0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@keyframes gn-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.gn-cursor-blink {
+  animation: gn-blink 1.05s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gn-cursor-blink {
+    animation: none;
+  }
+  .gn-crt-scanlines {
+    background-image: none;
   }
 }
 
@@ -43,26 +114,22 @@
   color: #0f172a !important;
 }
 
-.gn-font-display {
-  font-family: 'Space Grotesk', 'Inter', sans-serif;
-}
-
 .gn-launcher-glow {
   box-shadow:
-    0 10px 28px -6px rgba(99, 102, 241, 0.45),
-    0 0 0 1px rgba(139, 92, 246, 0.35);
+    0 0 0 2px rgba(34, 211, 238, 0.65),
+    0 8px 24px -4px rgba(139, 92, 246, 0.55);
 }
 
 .gn-launcher-glow:hover {
   box-shadow:
-    0 14px 34px -6px rgba(59, 130, 246, 0.55),
-    0 0 0 1px rgba(139, 92, 246, 0.55);
+    0 0 0 2px rgba(249, 115, 22, 0.8),
+    0 12px 28px -4px rgba(34, 211, 238, 0.6);
 }
 
 .gn-window-shadow {
   box-shadow:
-    0 24px 60px -12px rgba(2, 6, 23, 0.85),
-    0 0 0 1px rgba(148, 163, 184, 0.14);
+    0 24px 60px -12px rgba(2, 6, 23, 0.9),
+    0 0 0 2px rgba(139, 92, 246, 0.45);
 }
 
 .gn-scrollbar::-webkit-scrollbar {
@@ -70,14 +137,14 @@
 }
 
 .gn-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
+  background: #080914;
 }
 
 .gn-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
-  border-radius: 9999px;
+  background: rgba(139, 92, 246, 0.4);
+  border-radius: 2px;
 }
 
 .gn-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.38);
+  background: rgba(34, 211, 238, 0.6);
 }

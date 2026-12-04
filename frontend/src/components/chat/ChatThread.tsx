@@ -38,7 +38,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
   }, [messages.length, isSending]);
 
   return (
-    <div className="gn-scrollbar flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-[#090E1A]">
+    <div className="gn-scrollbar gn-crt-scanlines flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-[#080914]">
       {isLoadingHistory ? (
         <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-2 text-slate-400">
           <Loader2 className="h-6 w-6 animate-spin text-violet-400" />

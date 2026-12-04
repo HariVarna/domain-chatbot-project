@@ -15,28 +15,34 @@ import type { GamerPowerService } from './providers/gamerPowerService.js';
 
 export const PHASE_02_SUGGESTED_PROMPTS: SuggestedPrompt[] = [
   {
-    id: 'prompt-lookup',
-    label: 'What is Cyberpunk 2077?',
-    prompt: 'What is Cyberpunk 2077?',
+    id: 'prompt-gtav-specs',
+    label: 'Can my PC run GTA V?',
+    prompt: 'Can my PC run GTA V?',
+    category: 'hardware',
+  },
+  {
+    id: 'prompt-openworld',
+    label: 'Best open-world games?',
+    prompt: 'Best open-world games?',
+    category: 'recommendations',
+  },
+  {
+    id: 'prompt-elden-ds',
+    label: 'Compare Elden Ring and Dark Souls.',
+    prompt: 'Compare Elden Ring and Dark Souls.',
     category: 'guides',
   },
   {
-    id: 'prompt-deals',
-    label: 'Compare Elden Ring vs Hades II prices',
-    prompt: 'Which is cheaper, Elden Ring or Hades II?',
+    id: 'prompt-free-games',
+    label: 'Show me free games.',
+    prompt: 'Show me free games.',
     category: 'deals',
   },
   {
-    id: 'prompt-giveaways',
-    label: 'Any free games right now?',
-    prompt: 'Are there any free games available right now?',
-    category: 'deals',
-  },
-  {
-    id: 'prompt-specs',
-    label: 'Can my laptop run Cyberpunk 2077?',
-    prompt: 'Can my RTX 3060 laptop with 16GB RAM run Cyberpunk 2077?',
-    category: 'hardware',
+    id: 'prompt-upcoming-pc',
+    label: 'Upcoming PC releases?',
+    prompt: 'Upcoming PC releases?',
+    category: 'recommendations',
   },
 ];
 

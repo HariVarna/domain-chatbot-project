@@ -47,9 +47,18 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         e.preventDefault();
         submit();
       }}
-      className="border-t border-slate-800/90 bg-[#0B1120] p-3"
+      className="border-t-2 border-[#8B5CF6]/40 bg-[#0D1021] p-3"
     >
-      <div className="flex items-end gap-2 rounded-xl border border-slate-700/70 bg-[#11192C] px-3 py-2 focus-within:border-violet-500/60 focus-within:ring-1 focus-within:ring-violet-500/30 transition-colors">
+      <div className="flex items-end gap-2 rounded-lg border-2 border-violet-500/45 bg-[#11152B] px-3 py-2 focus-within:border-[#22D3EE] transition-colors">
+        <span className="gn-font-retro text-lg leading-6 text-[#22D3EE] select-none" aria-hidden="true">
+          &gt;
+        </span>
+        {value.length === 0 && (
+          <span
+            aria-hidden="true"
+            className="gn-cursor-blink mb-1 h-4 w-2 shrink-0 bg-[#22C55E]"
+          />
+        )}
         <textarea
           ref={textareaRef}
           rows={1}
@@ -59,13 +68,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           placeholder={placeholder}
           aria-label="Message input"
           disabled={isSending}
-          className="gn-scrollbar max-h-[120px] min-h-[24px] flex-1 resize-none bg-transparent text-[13.5px] text-slate-100 placeholder-slate-500 focus:outline-none disabled:opacity-60"
+          className="gn-scrollbar max-h-[120px] min-h-[24px] flex-1 resize-none bg-transparent text-[13.5px] text-[#FEF3C7] placeholder-slate-500 focus:outline-none disabled:opacity-60"
         />
         <button
           type="submit"
           disabled={!canSend}
           aria-label="Send message"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-blue-600 text-white transition-all hover:from-violet-500 hover:to-blue-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+          className="gn-arcade-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border-2 border-[#22D3EE]/70 bg-gradient-to-br from-[#8B5CF6] to-[#2563EB] text-white transition-all hover:from-violet-500 hover:to-cyan-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
         >
           {isSending ? (
             <Loader2 className="h-4 w-4 animate-spin" />

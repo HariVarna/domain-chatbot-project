@@ -65,16 +65,16 @@ export const MiniChatWindow: React.FC<MiniChatWindowProps> = ({
       exit={{ opacity: 0, y: 18, scale: 0.96 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       style={{ zIndex }}
-      className={`gn-window-shadow fixed ${posClass} flex h-[min(560px,calc(100dvh-110px))] sm:w-[400px] flex-col overflow-hidden rounded-2xl border border-slate-700/70 bg-[#0B1120]`}
+      className={`gn-window-shadow fixed ${posClass} flex h-[min(560px,calc(100dvh-110px))] sm:w-[405px] flex-col overflow-hidden rounded-xl border-2 border-[#8B5CF6]/70 bg-[#080914]`}
     >
-      {/* Header */}
-      <header className="flex items-center justify-between border-b border-slate-800/90 bg-gradient-to-r from-[#0F172A] via-[#131C33] to-[#0F172A] px-3.5 py-3">
+      {/* Arcade Terminal Header */}
+      <header className="flex items-center justify-between border-b-2 border-[#8B5CF6]/45 bg-gradient-to-r from-[#11152B] via-[#171C3A] to-[#11152B] px-3.5 py-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-violet-500/35 bg-violet-500/10">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#22D3EE]/60 bg-[#080914]">
             <GameNexusLogo size={20} />
           </div>
           <div className="min-w-0">
-            <h2 className="gn-font-display truncate text-sm font-semibold text-white">
+            <h2 className="gn-font-pixel truncate text-[11px] text-[#FEF3C7]">
               {brandName}
             </h2>
             <StatusBadge isOnline={isOnline} label={statusText} />

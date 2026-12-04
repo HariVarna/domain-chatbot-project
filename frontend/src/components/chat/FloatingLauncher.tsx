@@ -1,6 +1,7 @@
 import React from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { PixelIcon } from '../icons/PixelIcons';
 import { GameNexusLogo } from '../ui/GameNexusLogo';
 
 interface FloatingLauncherProps {
@@ -24,6 +25,7 @@ export const FloatingLauncher: React.FC<FloatingLauncherProps> = ({
   secondaryColor = '#2563eb',
   onClick,
 }) => {
+  const prefersReducedMotion = useReducedMotion();
   const posClass =
     position === 'bottom-left'
       ? 'bottom-4 left-4 sm:bottom-6 sm:left-6'
@@ -36,13 +38,22 @@ export const FloatingLauncher: React.FC<FloatingLauncherProps> = ({
         onClick={onClick}
         aria-label={isOpen ? `Close ${brandName} chat` : `Open ${brandName} chat`}
         aria-expanded={isOpen}
+        animate={
+          !isOpen && !prefersReducedMotion
+            ? { y: [0, -3, 0] }
+            : { y: 0 }
+        }
+        transition={
+          !isOpen && !prefersReducedMotion
+            ? { duration: 2.6, repeat: Infinity, ease: 'easeInOut' }
+            : { type: 'spring', stiffness: 420, damping: 24 }
+        }
         whileHover={{ scale: 1.06 }}
         whileTap={{ scale: 0.94 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 24 }}
         style={{
           background: `linear-gradient(135deg, ${primaryColor}, ${secondaryColor})`,
         }}
-        className="gn-launcher-glow relative flex h-14 w-14 items-center justify-center rounded-full text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B14] cursor-pointer"
+        className="gn-launcher-glow relative flex h-14 w-14 items-center justify-center rounded-xl border-2 border-[#22D3EE]/80 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080914] cursor-pointer"
       >
         <AnimatePresence mode="wait" initial={false}>
           {isOpen ? (
@@ -65,7 +76,11 @@ export const FloatingLauncher: React.FC<FloatingLauncherProps> = ({
               transition={{ duration: 0.15 }}
               className="flex items-center justify-center"
             >
-              <GameNexusLogo size={28} logoUrl={logoUrl} />
+              {logoUrl ? (
+                <GameNexusLogo size={28} logoUrl={logoUrl} />
+              ) : (
+                <PixelIcon name="aiRobot" size={28} />
+              )}
             </motion.span>
           )}
         </AnimatePresence>

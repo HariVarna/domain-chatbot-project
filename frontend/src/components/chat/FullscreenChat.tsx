@@ -5,6 +5,7 @@ import {
   Minimize2,
   PanelLeft,
   Plus,
+  Settings,
   Trash2,
   X,
 } from 'lucide-react';
@@ -66,6 +67,8 @@ export const FullscreenChat: React.FC<FullscreenChatProps> = ({
   onDismissError,
 }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [scanlinesEnabled, setScanlinesEnabled] = useState(true);
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#080D19] border-r border-slate-800/80">
@@ -101,8 +104,8 @@ export const FullscreenChat: React.FC<FullscreenChatProps> = ({
         </button>
       </div>
 
-      <div className="px-4 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">
-        Sessions
+      <div className="px-4 pb-1.5 gn-font-retro text-base tracking-wider text-[#22D3EE]">
+        CONVERSATION HISTORY
       </div>
 
       <div className="gn-scrollbar flex-1 overflow-y-auto px-2.5 pb-4 space-y-1">
@@ -152,6 +155,35 @@ export const FullscreenChat: React.FC<FullscreenChatProps> = ({
               </div>
             );
           })
+        )}
+      </div>
+
+      {/* Retro Settings Toggle */}
+      <div className="border-t border-slate-800/80 p-3">
+        <button
+          type="button"
+          onClick={() => setSettingsOpen((v) => !v)}
+          className="flex w-full items-center justify-between rounded-lg border border-violet-500/35 bg-[#11152B] px-3 py-2 text-xs text-slate-200 hover:border-[#22D3EE] cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-2 gn-font-retro text-base">
+            <Settings className="h-3.5 w-3.5 text-[#22D3EE]" />
+            <span>ARCADE SETTINGS</span>
+          </span>
+          <span className="text-[10px] text-slate-400">{settingsOpen ? 'HIDE' : 'OPEN'}</span>
+        </button>
+
+        {settingsOpen && (
+          <div className="mt-2 rounded-lg border border-slate-800 bg-[#0D1021] p-2.5 text-xs">
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="text-slate-300">CRT Scanlines</span>
+              <input
+                type="checkbox"
+                checked={scanlinesEnabled}
+                onChange={(e) => setScanlinesEnabled(e.target.checked)}
+                className="accent-violet-500"
+              />
+            </label>
+          </div>
         )}
       </div>
     </div>
@@ -235,7 +267,11 @@ export const FullscreenChat: React.FC<FullscreenChatProps> = ({
           </div>
         </header>
 
-        <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col">
+        <div
+          className={`mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col ${
+            scanlinesEnabled ? '' : '[&_.gn-crt-scanlines]:bg-none'
+          }`}
+        >
           <ChatThread
             messages={messages}
             suggestedPrompts={suggestedPrompts}

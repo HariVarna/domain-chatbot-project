@@ -56,6 +56,7 @@ const IGDB_FIELDS = [
 export class IgdbService {
   private accessToken: string | null = null;
   private tokenExpiresAt = 0;
+  private inflightTokenPromise: Promise<string> | null = null;
   private readonly rateLimiter = new RateLimiter(4, 1000);
   private readonly cache = new TtlCache<GameCard[]>(5 * 60 * 1000);
 
@@ -78,27 +79,42 @@ export class IgdbService {
       return this.accessToken;
     }
 
-    const params = new URLSearchParams({
-      client_id: this.config.clientId,
-      client_secret: this.config.clientSecret,
-      grant_type: 'client_credentials',
-    });
-
-    const tokenData = await fetchJson<TwitchTokenResponse>(
-      'IGDB-Auth',
-      `https://id.twitch.tv/oauth2/token?${params.toString()}`,
-      { method: 'POST' },
-      this.config.timeoutMs ?? 10000
-    );
-
-    if (!tokenData.access_token) {
-      throw new ExternalApiError('IGDB-Auth', 'Invalid Twitch OAuth token response');
+    if (!forceRefresh && this.inflightTokenPromise) {
+      return this.inflightTokenPromise;
     }
 
-    this.accessToken = tokenData.access_token;
-    const ttlSeconds = Math.max(60, (tokenData.expires_in ?? 3600) - 60);
-    this.tokenExpiresAt = Date.now() + ttlSeconds * 1000;
-    return this.accessToken;
+    const fetchToken = async (): Promise<string> => {
+      const params = new URLSearchParams({
+        client_id: this.config.clientId,
+        client_secret: this.config.clientSecret,
+        grant_type: 'client_credentials',
+      });
+
+      const tokenData = await fetchJson<TwitchTokenResponse>(
+        'IGDB-Auth',
+        'https://id.twitch.tv/oauth2/token',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: params.toString(),
+        },
+        this.config.timeoutMs ?? 10000
+      );
+
+      if (!tokenData.access_token) {
+        throw new ExternalApiError('IGDB-Auth', 'Invalid Twitch OAuth token response');
+      }
+
+      this.accessToken = tokenData.access_token;
+      const ttlSeconds = Math.max(60, (tokenData.expires_in ?? 3600) - 60);
+      this.tokenExpiresAt = Date.now() + ttlSeconds * 1000;
+      return this.accessToken;
+    };
+
+    this.inflightTokenPromise = fetchToken().finally(() => {
+      this.inflightTokenPromise = null;
+    });
+    return this.inflightTokenPromise;
   }
 
   private async queryGames(apicalypseBody: string, retried = false): Promise<IgdbRawGame[]> {
