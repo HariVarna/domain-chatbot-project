@@ -20,6 +20,8 @@ interface MiniChatWindowProps {
   isLoadingHistory: boolean;
   isSending: boolean;
   error: string | null;
+  canRetry?: boolean;
+  onRetry?: () => void;
   onNewConversation: () => void;
   onMinimize: () => void;
   onFullscreen: () => void;
@@ -40,6 +42,8 @@ export const MiniChatWindow: React.FC<MiniChatWindowProps> = ({
   isLoadingHistory,
   isSending,
   error,
+  canRetry,
+  onRetry,
   onNewConversation,
   onMinimize,
   onFullscreen,
@@ -117,6 +121,8 @@ export const MiniChatWindow: React.FC<MiniChatWindowProps> = ({
         isLoadingHistory={isLoadingHistory}
         isSending={isSending}
         error={error}
+        canRetry={canRetry}
+        onRetry={onRetry}
         onSelectPrompt={onSendMessage}
         onDismissError={onDismissError}
       />

@@ -4,22 +4,72 @@ import { ChatRepository } from './db/chatRepository.js';
 import { createDatabase } from './db/database.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createChatRouter } from './routes/chatRoutes.js';
-import { MockAiService } from './services/mockAiService.js';
+import { ChatOrchestrator } from './services/chatOrchestrator.js';
+import { GeminiService } from './services/geminiService.js';
+import { CheapSharkService } from './services/providers/cheapSharkService.js';
+import { GameCatalogService } from './services/providers/gameCatalogService.js';
+import { GamerPowerService } from './services/providers/gamerPowerService.js';
+import { IgdbService } from './services/providers/igdbService.js';
+import { RawgService } from './services/providers/rawgService.js';
+import { SteamService } from './services/providers/steamService.js';
 
 export interface AppOptions {
   dbPath: string;
   corsOrigin: string;
-  mockAiMinDelayMs: number;
-  mockAiMaxDelayMs: number;
+  timeoutMs?: number;
+  geminiApiKey?: string;
+  geminiModel?: string;
+  igdbClientId?: string;
+  igdbClientSecret?: string;
+  rawgApiKey?: string;
+  enableIgdb?: boolean;
+  enableRawg?: boolean;
+  enableSteam?: boolean;
+  enableCheapShark?: boolean;
+  enableGamerPower?: boolean;
 }
 
 export function createApp(options: AppOptions): { app: Express; closeDb: () => void } {
   const db = createDatabase(options.dbPath);
   const repository = new ChatRepository(db);
-  const aiService = new MockAiService({
-    minDelayMs: options.mockAiMinDelayMs,
-    maxDelayMs: options.mockAiMaxDelayMs,
+  const timeoutMs = options.timeoutMs ?? 12000;
+
+  const gemini = new GeminiService({
+    apiKey: options.geminiApiKey ?? '',
+    model: options.geminiModel ?? 'gemini-2.5-flash',
+    timeoutMs,
   });
+
+  const igdb = new IgdbService({
+    enabled: options.enableIgdb ?? true,
+    clientId: options.igdbClientId ?? '',
+    clientSecret: options.igdbClientSecret ?? '',
+    timeoutMs,
+  });
+
+  const rawg = new RawgService({
+    enabled: options.enableRawg ?? false,
+    apiKey: options.rawgApiKey ?? '',
+    timeoutMs,
+  });
+
+  const steam = new SteamService({
+    enabled: options.enableSteam ?? true,
+    timeoutMs,
+  });
+
+  const cheapShark = new CheapSharkService({
+    enabled: options.enableCheapShark ?? true,
+    timeoutMs,
+  });
+
+  const gamerPower = new GamerPowerService({
+    enabled: options.enableGamerPower ?? true,
+    timeoutMs,
+  });
+
+  const catalog = new GameCatalogService(igdb, rawg, steam);
+  const orchestrator = new ChatOrchestrator(gemini, catalog, cheapShark, gamerPower);
 
   const app = express();
 
@@ -36,7 +86,17 @@ export function createApp(options: AppOptions): { app: Express; closeDb: () => v
   );
   app.use(express.json({ limit: '1mb' }));
 
-  app.use('/api', createChatRouter(repository, aiService));
+  app.use(
+    '/api',
+    createChatRouter(repository, orchestrator, catalog, cheapShark, () => ({
+      gemini: gemini.isConfigured(),
+      igdb: igdb.isConfigured(),
+      rawg: rawg.isConfigured(),
+      steam: steam.isConfigured(),
+      cheapshark: cheapShark.isConfigured(),
+      gamerpower: gamerPower.isConfigured(),
+    }))
+  );
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Endpoint not found' });

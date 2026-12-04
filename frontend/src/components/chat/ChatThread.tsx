@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { AlertCircle, Loader2, X } from 'lucide-react';
+import { AlertCircle, Loader2, RotateCcw, X } from 'lucide-react';
 import type { ChatMessage, SuggestedPrompt } from '@gamenexus/shared';
 import { GameNexusLogo } from '../ui/GameNexusLogo';
 import { MessageBubble } from './MessageBubble';
@@ -13,6 +13,8 @@ interface ChatThreadProps {
   isLoadingHistory: boolean;
   isSending: boolean;
   error: string | null;
+  canRetry?: boolean;
+  onRetry?: () => void;
   onSelectPrompt: (prompt: string) => void;
   onDismissError: () => void;
 }
@@ -24,6 +26,8 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
   isLoadingHistory,
   isSending,
   error,
+  canRetry = false,
+  onRetry,
   onSelectPrompt,
   onDismissError,
 }) => {
@@ -84,7 +88,19 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
             >
               <div className="flex items-start gap-2">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-                <span>{error}</span>
+                <div className="space-y-1.5">
+                  <div>{error}</div>
+                  {canRetry && onRetry && (
+                    <button
+                      type="button"
+                      onClick={onRetry}
+                      className="inline-flex items-center gap-1 rounded-md border border-rose-400/40 bg-rose-900/40 px-2 py-0.5 text-[11px] font-medium text-rose-100 hover:bg-rose-800/60 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>Retry</span>
+                    </button>
+                  )}
+                </div>
               </div>
               <button
                 type="button"

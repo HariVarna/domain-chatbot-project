@@ -2,6 +2,7 @@ import type {
   Conversation,
   ConversationWithMessages,
   SendMessageResponse,
+  StreamChunkEvent,
   SuggestedPrompt,
 } from '@gamenexus/shared';
 
@@ -60,8 +61,8 @@ export class ChatApiClient {
     return data as T;
   }
 
-  async getHealth(): Promise<{ status: string }> {
-    return this.request<{ status: string }>('/health');
+  async getHealth(): Promise<{ status: string; providers?: Record<string, boolean> }> {
+    return this.request<{ status: string; providers?: Record<string, boolean> }>('/health');
   }
 
   async getSuggestedPrompts(): Promise<SuggestedPrompt[]> {
@@ -100,5 +101,75 @@ export class ChatApiClient {
         ...(conversationId ? { conversationId } : {}),
       }),
     });
+  }
+
+  async sendMessageStream(
+    message: string,
+    conversationId: string | undefined,
+    onEvent: (event: StreamChunkEvent) => void
+  ): Promise<void> {
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}/messages/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message,
+          ...(conversationId ? { conversationId } : {}),
+        }),
+      });
+    } catch {
+      throw new ApiError(
+        'Unable to reach GameNexus AI server. Please check that the backend is running.'
+      );
+    }
+
+    if (!response.ok) {
+      let msg = `Request failed with status ${response.status}`;
+      try {
+        const errBody = (await response.json()) as { error?: string };
+        if (errBody?.error) msg = errBody.error;
+      } catch {
+        // ignore JSON parse failure
+      }
+      throw new ApiError(msg, response.status);
+    }
+
+    if (!response.body) {
+      const fallback = await this.sendMessage(message, conversationId);
+      onEvent({
+        type: 'done',
+        conversation: fallback.conversation,
+        userMessage: fallback.userMessage,
+        assistantMessage: fallback.assistantMessage,
+      });
+      return;
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop() ?? '';
+
+      for (const block of parts) {
+        const line = block
+          .split('\n')
+          .find((l) => l.startsWith('data: '));
+        if (!line) continue;
+        try {
+          const parsed = JSON.parse(line.slice(6)) as StreamChunkEvent;
+          onEvent(parsed);
+        } catch {
+          // ignore malformed SSE chunk
+        }
+      }
+    }
   }
 }

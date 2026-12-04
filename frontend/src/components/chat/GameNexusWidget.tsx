@@ -49,6 +49,8 @@ export const GameNexusWidget: React.FC<GameNexusWidgetProps> = ({ config }) => {
             isLoadingHistory={chat.isLoadingHistory}
             isSending={chat.isSending}
             error={chat.error}
+            canRetry={chat.canRetry}
+            onRetry={chat.retryLastMessage}
             onNewConversation={chat.startNewConversation}
             onMinimize={chat.minimizeChat}
             onFullscreen={chat.enterFullscreen}
@@ -74,6 +76,8 @@ export const GameNexusWidget: React.FC<GameNexusWidgetProps> = ({ config }) => {
             isLoadingHistory={chat.isLoadingHistory}
             isSending={chat.isSending}
             error={chat.error}
+            canRetry={chat.canRetry}
+            onRetry={chat.retryLastMessage}
             onSelectConversation={chat.selectConversation}
             onNewConversation={chat.startNewConversation}
             onDeleteConversation={chat.deleteConversation}

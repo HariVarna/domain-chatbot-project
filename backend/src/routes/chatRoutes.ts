@@ -1,15 +1,32 @@
 import { Router } from 'express';
 import {
   CreateConversationRequestSchema,
+  GameCompareQuerySchema,
+  GameSearchQuerySchema,
   SendMessageRequestSchema,
+  type StreamChunkEvent,
 } from '@gamenexus/shared';
 import type { ChatRepository } from '../db/chatRepository.js';
-import type { MockAiService } from '../services/mockAiService.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import type { ChatOrchestrator } from '../services/chatOrchestrator.js';
+import type { CheapSharkService } from '../services/providers/cheapSharkService.js';
+import type { GameCatalogService } from '../services/providers/gameCatalogService.js';
+
+export interface ProviderStatusSnapshot {
+  gemini: boolean;
+  igdb: boolean;
+  rawg: boolean;
+  steam: boolean;
+  cheapshark: boolean;
+  gamerpower: boolean;
+}
 
 export function createChatRouter(
   repository: ChatRepository,
-  aiService: MockAiService
+  orchestrator: ChatOrchestrator,
+  catalog: GameCatalogService,
+  cheapShark: CheapSharkService,
+  providerStatus: () => ProviderStatusSnapshot
 ): Router {
   const router = Router();
 
@@ -18,12 +35,13 @@ export function createChatRouter(
       status: 'ok',
       service: 'gamenexus-ai-backend',
       timestamp: new Date().toISOString(),
+      providers: providerStatus(),
     });
   });
 
   router.get('/prompts', (_req, res) => {
     res.json({
-      prompts: aiService.getSuggestedPrompts(),
+      prompts: orchestrator.getSuggestedPrompts(),
     });
   });
 
@@ -69,33 +87,17 @@ export function createChatRouter(
   router.post('/messages', async (req, res, next) => {
     try {
       const parsed = SendMessageRequestSchema.parse(req.body);
+      const conversation = ensureConversation(repository, orchestrator, parsed.conversationId, parsed.message);
 
-      let conversation = parsed.conversationId
-        ? repository.getConversationById(parsed.conversationId)
-        : null;
-
-      if (parsed.conversationId && !conversation) {
-        throw new HttpError(404, 'Conversation not found');
-      }
-
-      if (!conversation) {
-        const title = aiService.deriveConversationTitle(parsed.message);
-        conversation = repository.createConversation(title);
-      } else if (conversation.title === 'New Gaming Session') {
-        const existing = repository.getConversationWithMessages(conversation.id);
-        if (existing && existing.messages.length === 0) {
-          const derived = aiService.deriveConversationTitle(parsed.message);
-          repository.updateConversationTitle(conversation.id, derived);
-        }
-      }
-
+      const historyBefore = repository.getConversationWithMessages(conversation.id)?.messages ?? [];
       const userMessage = repository.addMessage(conversation.id, 'user', parsed.message);
-      const history = repository.getConversationWithMessages(conversation.id)?.messages ?? [];
-      const replyContent = await aiService.generateReply(parsed.message, history);
+
+      const reply = await orchestrator.generateResponse(parsed.message, historyBefore);
       const assistantMessage = repository.addMessage(
         conversation.id,
         'assistant',
-        replyContent
+        reply.content,
+        reply.metadata
       );
 
       const updatedConversation = repository.getConversationById(conversation.id)!;
@@ -110,5 +112,164 @@ export function createChatRouter(
     }
   });
 
+  router.post('/messages/stream', async (req, res, next) => {
+    try {
+      const parsed = SendMessageRequestSchema.parse(req.body);
+      const conversation = ensureConversation(repository, orchestrator, parsed.conversationId, parsed.message);
+
+      const historyBefore = repository.getConversationWithMessages(conversation.id)?.messages ?? [];
+      const userMessage = repository.addMessage(conversation.id, 'user', parsed.message);
+
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders();
+
+      const writeEvent = (event: StreamChunkEvent) => {
+        res.write(`data: ${JSON.stringify(event)}\n\n`);
+      };
+
+      try {
+        const reply = await orchestrator.streamResponse(parsed.message, historyBefore, {
+          onMeta: (metadata) => {
+            writeEvent({
+              type: 'meta',
+              conversation,
+              userMessage,
+              metadata,
+            });
+          },
+          onDelta: (delta) => {
+            writeEvent({
+              type: 'delta',
+              delta,
+            });
+          },
+        });
+
+        const assistantMessage = repository.addMessage(
+          conversation.id,
+          'assistant',
+          reply.content,
+          reply.metadata
+        );
+        const updatedConversation = repository.getConversationById(conversation.id)!;
+
+        writeEvent({
+          type: 'done',
+          conversation: updatedConversation,
+          userMessage,
+          assistantMessage,
+        });
+      } catch (streamErr) {
+        writeEvent({
+          type: 'error',
+          error: streamErr instanceof Error ? streamErr.message : 'Streaming failed',
+        });
+      } finally {
+        res.end();
+      }
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/games/search', async (req, res, next) => {
+    try {
+      const { q, limit } = GameSearchQuerySchema.parse(req.query);
+      const result = await catalog.searchGames(q, limit);
+      res.json(result);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/games/recommend', async (req, res, next) => {
+    try {
+      const { q, limit } = GameSearchQuerySchema.parse(req.query);
+      const result = await catalog.searchGames(q, limit);
+      res.json({
+        query: q,
+        recommendations: result.games,
+        citations: result.citations,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/games/compare', async (req, res, next) => {
+    try {
+      const { a, b } = GameCompareQuerySchema.parse(req.query);
+      const [gameARes, gameBRes, dealsA, dealsB] = await Promise.all([
+        catalog.searchGames(a, 1),
+        catalog.searchGames(b, 1),
+        cheapShark.searchDeals(a, 1).catch(() => []),
+        cheapShark.searchDeals(b, 1).catch(() => []),
+      ]);
+
+      res.json({
+        comparedAt: new Date().toISOString(),
+        left: {
+          query: a,
+          game: gameARes.games[0] ?? null,
+          deal: dealsA[0] ?? null,
+        },
+        right: {
+          query: b,
+          game: gameBRes.games[0] ?? null,
+          deal: dealsB[0] ?? null,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/games/:provider/:id', async (req, res, next) => {
+    try {
+      const { provider, id } = req.params;
+      if (provider !== 'igdb' && provider !== 'rawg' && provider !== 'steam') {
+        throw new HttpError(400, 'Unsupported game provider');
+      }
+      const game = await catalog.getGameDetails(provider, id);
+      if (!game) {
+        throw new HttpError(404, 'Game not found');
+      }
+      res.json({ game });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   return router;
+}
+
+function ensureConversation(
+  repository: ChatRepository,
+  orchestrator: ChatOrchestrator,
+  conversationId: string | undefined,
+  message: string
+) {
+  let conversation = conversationId ? repository.getConversationById(conversationId) : null;
+
+  if (conversationId && !conversation) {
+    throw new HttpError(404, 'Conversation not found');
+  }
+
+  if (!conversation) {
+    const title = orchestrator.deriveConversationTitle(message);
+    conversation = repository.createConversation(title);
+  } else if (conversation.title === 'New Gaming Session') {
+    const existing = repository.getConversationWithMessages(conversation.id);
+    if (existing && existing.messages.length === 0) {
+      repository.updateConversationTitle(
+        conversation.id,
+        orchestrator.deriveConversationTitle(message)
+      );
+      conversation = repository.getConversationById(conversation.id)!;
+    }
+  }
+
+  return conversation;
 }

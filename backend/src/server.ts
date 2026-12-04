@@ -4,8 +4,17 @@ import { env } from './config/env.js';
 const { app, closeDb } = createApp({
   dbPath: env.SQLITE_DB_PATH,
   corsOrigin: env.CORS_ORIGIN,
-  mockAiMinDelayMs: env.MOCK_AI_MIN_DELAY_MS,
-  mockAiMaxDelayMs: env.MOCK_AI_MAX_DELAY_MS,
+  timeoutMs: env.REQUEST_TIMEOUT_MS,
+  geminiApiKey: env.GEMINI_API_KEY,
+  geminiModel: env.GEMINI_MODEL,
+  igdbClientId: env.IGDB_CLIENT_ID,
+  igdbClientSecret: env.IGDB_CLIENT_SECRET,
+  rawgApiKey: env.RAWG_API_KEY,
+  enableIgdb: env.ENABLE_IGDB,
+  enableRawg: env.ENABLE_RAWG,
+  enableSteam: env.ENABLE_STEAM,
+  enableCheapShark: env.ENABLE_CHEAPSHARK,
+  enableGamerPower: env.ENABLE_GAMERPOWER,
 });
 
 const server = app.listen(env.PORT, () => {

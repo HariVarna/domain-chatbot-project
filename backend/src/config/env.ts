@@ -5,13 +5,36 @@ import { z } from 'zod';
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '../.env') });
 
+const boolFlag = (defaultValue: boolean) =>
+  z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .transform((val) => {
+      if (val === undefined || val === '') return defaultValue;
+      if (typeof val === 'boolean') return val;
+      return val.trim().toLowerCase() === 'true';
+    });
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGIN: z.string().default('http://localhost:5173,http://127.0.0.1:5173'),
   SQLITE_DB_PATH: z.string().default('./data/gamenexus.db'),
-  MOCK_AI_MIN_DELAY_MS: z.coerce.number().int().nonnegative().default(650),
-  MOCK_AI_MAX_DELAY_MS: z.coerce.number().int().nonnegative().default(1300),
+  REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(12000),
+
+  GEMINI_API_KEY: z.string().trim().optional().default(''),
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-2.5-flash'),
+
+  IGDB_CLIENT_ID: z.string().trim().optional().default(''),
+  IGDB_CLIENT_SECRET: z.string().trim().optional().default(''),
+
+  RAWG_API_KEY: z.string().trim().optional().default(''),
+
+  ENABLE_IGDB: boolFlag(true),
+  ENABLE_RAWG: boolFlag(false),
+  ENABLE_STEAM: boolFlag(true),
+  ENABLE_CHEAPSHARK: boolFlag(true),
+  ENABLE_GAMERPOWER: boolFlag(true),
 });
 
 export type EnvConfig = z.infer<typeof EnvSchema>;

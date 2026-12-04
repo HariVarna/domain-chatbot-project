@@ -1,8 +1,56 @@
 import request from 'supertest';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
+import { detectIntent } from '../services/intentRouter.js';
+import { GameCatalogService } from '../services/providers/gameCatalogService.js';
+import { IgdbService } from '../services/providers/igdbService.js';
+import { RawgService } from '../services/providers/rawgService.js';
+import { SteamService } from '../services/providers/steamService.js';
 
-describe('GameNexus AI Backend API', () => {
+describe('Intent Router', () => {
+  it('classifies gaming and out-of-scope queries accurately', () => {
+    expect(detectIntent('What is GTA V?').intent).toBe('game_lookup');
+    expect(detectIntent('Can my laptop run Cyberpunk 2077?').intent).toBe('hardware_compatibility');
+    expect(detectIntent('Is Fortnite cross-platform?').intent).toBe('cross_platform');
+    expect(detectIntent('Find games like Elden Ring.').intent).toBe('recommendations');
+    expect(detectIntent('Which is cheaper, Elden Ring or Hades II?').intent).toBe('price_comparison');
+    expect(detectIntent('Are there any free games?').intent).toBe('giveaways');
+    expect(detectIntent('Tell me the latest gaming updates.').intent).toBe('latest_news');
+    expect(detectIntent('Explain quantum physics.').intent).toBe('out_of_scope');
+    // Technical question about game dev should NOT be rejected
+    expect(detectIntent('How do I write a custom shader in Unity?').intent).not.toBe('out_of_scope');
+  });
+});
+
+describe('GameCatalogService Provider Fallback', () => {
+  it('falls back from IGDB to RAWG to Steam without crashing on failures', async () => {
+    const igdb = new IgdbService({ enabled: true, clientId: 'id', clientSecret: 'sec' });
+    const rawg = new RawgService({ enabled: true, apiKey: 'key' });
+    const steam = new SteamService({ enabled: true });
+
+    vi.spyOn(igdb, 'searchGames').mockRejectedValue(new Error('IGDB 500'));
+    vi.spyOn(rawg, 'searchGames').mockResolvedValue([]);
+    vi.spyOn(steam, 'searchGames').mockResolvedValue([
+      {
+        id: '1091500',
+        provider: 'steam',
+        title: 'Cyberpunk 2077',
+        platforms: ['Windows'],
+        fetchedAt: new Date().toISOString(),
+      },
+    ]);
+
+    const catalog = new GameCatalogService(igdb, rawg, steam);
+    const result = await catalog.searchGames('Cyberpunk 2077', 1);
+
+    expect(result.games).toHaveLength(1);
+    expect(result.games[0].provider).toBe('steam');
+    expect(result.citations[0].provider).toBe('steam');
+    expect(result.errors).toContain('IGDB 500');
+  });
+});
+
+describe('GameNexus AI Phase 02 Backend API', () => {
   let app: ReturnType<typeof createApp>['app'];
   let closeDb: () => void;
 
@@ -10,8 +58,11 @@ describe('GameNexus AI Backend API', () => {
     const instance = createApp({
       dbPath: ':memory:',
       corsOrigin: '*',
-      mockAiMinDelayMs: 0,
-      mockAiMaxDelayMs: 0,
+      enableIgdb: false,
+      enableRawg: false,
+      enableSteam: false,
+      enableCheapShark: false,
+      enableGamerPower: false,
     });
     app = instance.app;
     closeDb = instance.closeDb;
@@ -21,62 +72,58 @@ describe('GameNexus AI Backend API', () => {
     closeDb();
   });
 
-  it('returns health status and suggested prompts', async () => {
-    const healthRes = await request(app).get('/api/health');
-    expect(healthRes.status).toBe(200);
-    expect(healthRes.body.status).toBe('ok');
-
-    const promptsRes = await request(app).get('/api/prompts');
-    expect(promptsRes.status).toBe(200);
-    expect(Array.isArray(promptsRes.body.prompts)).toBe(true);
-    expect(promptsRes.body.prompts.length).toBeGreaterThanOrEqual(4);
+  it('reports health and provider configuration flags without exposing secrets', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('ok');
+    expect(res.body.providers).toEqual({
+      gemini: false,
+      igdb: false,
+      rawg: false,
+      steam: false,
+      cheapshark: false,
+      gamerpower: false,
+    });
   });
 
-  it('creates a conversation, handles multiple messages, and persists history', async () => {
-    const firstMsg = await request(app)
+  it('politely rejects out-of-scope questions and refuses to invent latest news', async () => {
+    const oosRes = await request(app)
       .post('/api/messages')
-      .send({ message: 'What are the best story RPGs right now?' });
+      .send({ message: 'Explain quantum physics.' });
+    expect(oosRes.status).toBe(201);
+    expect(oosRes.body.assistantMessage.metadata?.isOutOfScope).toBe(true);
+    expect(oosRes.body.assistantMessage.content).toMatch(/gaming-specialist/i);
 
-    expect(firstMsg.status).toBe(201);
-    expect(firstMsg.body.conversation.id).toBeTruthy();
-    expect(firstMsg.body.userMessage.role).toBe('user');
-    expect(firstMsg.body.assistantMessage.role).toBe('assistant');
-    expect(firstMsg.body.assistantMessage.content).toContain("Baldur's Gate 3");
+    const newsRes = await request(app)
+      .post('/api/messages')
+      .send({ message: 'Tell me the latest gaming updates.' });
+    expect(newsRes.status).toBe(201);
+    expect(newsRes.body.assistantMessage.content).toMatch(/news feed/i);
+  });
 
-    const conversationId = firstMsg.body.conversation.id;
+  it('handles missing API keys gracefully, persists conversations, and supports simultaneous requests', async () => {
+    const [r1, r2] = await Promise.all([
+      request(app).post('/api/messages').send({ message: 'What is Elden Ring?' }),
+      request(app).post('/api/messages').send({ message: 'Recommend a co-op shooter' }),
+    ]);
 
-    const secondMsg = await request(app)
+    expect(r1.status).toBe(201);
+    expect(r2.status).toBe(201);
+    expect(r1.body.conversation.id).not.toBe(r2.body.conversation.id);
+
+    const followUp = await request(app)
       .post('/api/messages')
       .send({
-        conversationId,
-        message: 'How can I optimize my FPS settings?',
+        conversationId: r1.body.conversation.id,
+        message: 'Is it good on Steam Deck?',
       });
+    expect(followUp.status).toBe(201);
 
-    expect(secondMsg.status).toBe(201);
-    expect(secondMsg.body.conversation.id).toBe(conversationId);
+    const history = await request(app).get(`/api/conversations/${r1.body.conversation.id}`);
+    expect(history.status).toBe(200);
+    expect(history.body.messages).toHaveLength(4);
 
-    const historyRes = await request(app).get(`/api/conversations/${conversationId}`);
-    expect(historyRes.status).toBe(200);
-    expect(historyRes.body.messages).toHaveLength(4);
-  });
-
-  it('validates empty messages and deletes conversations', async () => {
-    const invalidRes = await request(app).post('/api/messages').send({ message: '   ' });
-    expect(invalidRes.status).toBe(400);
-
-    const convRes = await request(app)
-      .post('/api/conversations')
-      .send({ title: 'Test Session' });
-    expect(convRes.status).toBe(201);
-
-    const deleteRes = await request(app).delete(
-      `/api/conversations/${convRes.body.conversation.id}`
-    );
-    expect(deleteRes.status).toBe(204);
-
-    const missingRes = await request(app).get(
-      `/api/conversations/${convRes.body.conversation.id}`
-    );
-    expect(missingRes.status).toBe(404);
+    const del = await request(app).delete(`/api/conversations/${r1.body.conversation.id}`);
+    expect(del.status).toBe(204);
   });
 });

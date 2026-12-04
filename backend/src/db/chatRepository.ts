@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type {
   ChatMessage,
+  ChatMessageMetadata,
   Conversation,
   ConversationWithMessages,
   MessageRole,
@@ -21,6 +22,7 @@ interface MessageRow {
   conversation_id: string;
   role: MessageRole;
   content: string;
+  metadata_json: string | null;
   created_at: string;
 }
 
@@ -35,13 +37,24 @@ function mapConversation(row: ConversationRow): Conversation {
   };
 }
 
+function parseMetadata(raw: string | null): ChatMessageMetadata | undefined {
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as ChatMessageMetadata;
+  } catch {
+    return undefined;
+  }
+}
+
 function mapMessage(row: MessageRow): ChatMessage {
+  const metadata = parseMetadata(row.metadata_json);
   return {
     id: row.id,
     conversationId: row.conversation_id,
     role: row.role,
     content: row.content,
     createdAt: row.created_at,
+    ...(metadata ? { metadata } : {}),
   };
 }
 
@@ -117,7 +130,7 @@ export class ChatRepository {
 
     const messageRows = this.db
       .prepare(
-        `SELECT id, conversation_id, role, content, created_at
+        `SELECT id, conversation_id, role, content, metadata_json, created_at
          FROM messages
          WHERE conversation_id = ?
          ORDER BY created_at ASC, rowid ASC`
@@ -133,16 +146,22 @@ export class ChatRepository {
     };
   }
 
-  addMessage(conversationId: string, role: MessageRole, content: string): ChatMessage {
+  addMessage(
+    conversationId: string,
+    role: MessageRole,
+    content: string,
+    metadata?: ChatMessageMetadata
+  ): ChatMessage {
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
+    const metadataJson = metadata ? JSON.stringify(metadata) : null;
 
     this.db
       .prepare(
-        `INSERT INTO messages (id, conversation_id, role, content, created_at)
-         VALUES (?, ?, ?, ?, ?)`
+        `INSERT INTO messages (id, conversation_id, role, content, metadata_json, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
       )
-      .run(id, conversationId, role, content, now);
+      .run(id, conversationId, role, content, metadataJson, now);
 
     this.db
       .prepare(`UPDATE conversations SET updated_at = ? WHERE id = ?`)
@@ -154,6 +173,7 @@ export class ChatRepository {
       role,
       content,
       createdAt: now,
+      ...(metadata ? { metadata } : {}),
     };
   }
 

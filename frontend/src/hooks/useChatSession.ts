@@ -25,6 +25,7 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastFailedMessage, setLastFailedMessage] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(true);
 
   const loadInitialData = useCallback(async () => {
@@ -47,26 +48,11 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
     void loadInitialData();
   }, [loadInitialData]);
 
-  const openMini = useCallback(() => {
-    setViewMode('mini');
-  }, []);
-
-  const closeChat = useCallback(() => {
-    setViewMode('closed');
-  }, []);
-
-  const minimizeChat = useCallback(() => {
-    setViewMode('closed');
-  }, []);
-
-  const enterFullscreen = useCallback(() => {
-    setViewMode('fullscreen');
-  }, []);
-
-  const exitFullscreen = useCallback(() => {
-    setViewMode('mini');
-  }, []);
-
+  const openMini = useCallback(() => setViewMode('mini'), []);
+  const closeChat = useCallback(() => setViewMode('closed'), []);
+  const minimizeChat = useCallback(() => setViewMode('closed'), []);
+  const enterFullscreen = useCallback(() => setViewMode('fullscreen'), []);
+  const exitFullscreen = useCallback(() => setViewMode('mini'), []);
   const toggleLauncher = useCallback(() => {
     setViewMode((prev) => (prev === 'closed' ? 'mini' : 'closed'));
   }, []);
@@ -75,6 +61,7 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
     setActiveConversationId(null);
     setMessages([]);
     setError(null);
+    setLastFailedMessage(null);
   }, []);
 
   const selectConversation = useCallback(
@@ -120,10 +107,14 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
       if (!trimmed || isSending) return;
 
       setError(null);
+      setLastFailedMessage(null);
       setIsSending(true);
 
+      const tempUserId = `temp-user-${Date.now()}`;
+      const tempAssistantId = `temp-ai-${Date.now()}`;
+
       const optimisticUserMsg: ChatMessage = {
-        id: `temp-${Date.now()}`,
+        id: tempUserId,
         conversationId: activeConversationId ?? 'pending',
         role: 'user',
         content: trimmed,
@@ -133,31 +124,71 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
       setMessages((prev) => [...prev, optimisticUserMsg]);
 
       try {
-        const response = await api.sendMessage(trimmed, activeConversationId ?? undefined);
-        setIsOnline(true);
-        setActiveConversationId(response.conversation.id);
+        await api.sendMessageStream(trimmed, activeConversationId ?? undefined, (event) => {
+          if (event.type === 'meta') {
+            setIsOnline(true);
+            if (event.conversation) {
+              setActiveConversationId(event.conversation.id);
+            }
+            const streamAssistantMsg: ChatMessage = {
+              id: tempAssistantId,
+              conversationId: event.conversation?.id ?? activeConversationId ?? 'pending',
+              role: 'assistant',
+              content: '',
+              createdAt: new Date().toISOString(),
+              metadata: event.metadata,
+            };
+            setMessages((prev) => [
+              ...prev.filter((m) => m.id !== tempUserId),
+              ...(event.userMessage ? [event.userMessage] : [optimisticUserMsg]),
+              streamAssistantMsg,
+            ]);
+          } else if (event.type === 'delta' && event.delta) {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === tempAssistantId
+                  ? { ...m, content: m.content + event.delta }
+                  : m
+              )
+            );
+          } else if (event.type === 'done' && event.conversation && event.assistantMessage) {
+            setIsOnline(true);
+            setActiveConversationId(event.conversation.id);
 
-        setMessages((prev) => [
-          ...prev.filter((m) => m.id !== optimisticUserMsg.id),
-          response.userMessage,
-          response.assistantMessage,
-        ]);
+            setMessages((prev) => [
+              ...prev.filter(
+                (m) =>
+                  m.id !== tempUserId &&
+                  m.id !== tempAssistantId &&
+                  m.id !== event.userMessage?.id &&
+                  m.id !== event.assistantMessage?.id
+              ),
+              ...(event.userMessage ? [event.userMessage] : []),
+              event.assistantMessage!,
+            ]);
 
-        setConversations((prev) => {
-          const withoutCurrent = prev.filter((c) => c.id !== response.conversation.id);
-          return [
-            {
-              ...response.conversation,
-              lastMessagePreview: response.assistantMessage.content.slice(0, 90),
-            },
-            ...withoutCurrent,
-          ];
+            setConversations((prev) => {
+              const withoutCurrent = prev.filter((c) => c.id !== event.conversation!.id);
+              return [
+                {
+                  ...event.conversation!,
+                  lastMessagePreview: event.assistantMessage!.content.slice(0, 90),
+                },
+                ...withoutCurrent,
+              ];
+            });
+          } else if (event.type === 'error') {
+            throw new Error(event.error || 'Streaming failed');
+          }
         });
       } catch (err) {
-        setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg.id));
+        setMessages((prev) =>
+          prev.filter((m) => m.id !== tempUserId && m.id !== tempAssistantId)
+        );
         const message =
           err instanceof Error ? err.message : 'Failed to send message. Please try again.';
         setError(message);
+        setLastFailedMessage(trimmed);
         if (message.toLowerCase().includes('unable to reach')) {
           setIsOnline(false);
         }
@@ -168,7 +199,17 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
     [activeConversationId, api, isSending]
   );
 
-  const clearError = useCallback(() => setError(null), []);
+  const retryLastMessage = useCallback(() => {
+    if (!lastFailedMessage || isSending) return;
+    const msg = lastFailedMessage;
+    setLastFailedMessage(null);
+    void sendMessage(msg);
+  }, [isSending, lastFailedMessage, sendMessage]);
+
+  const clearError = useCallback(() => {
+    setError(null);
+    setLastFailedMessage(null);
+  }, []);
 
   const activeConversation = useMemo(
     () => conversations.find((c) => c.id === activeConversationId) ?? null,
@@ -185,6 +226,7 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
     isLoadingHistory,
     isSending,
     error,
+    canRetry: Boolean(lastFailedMessage),
     isOnline,
     openMini,
     closeChat,
@@ -196,6 +238,7 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
     selectConversation,
     deleteConversation,
     sendMessage,
+    retryLastMessage,
     clearError,
   };
 }

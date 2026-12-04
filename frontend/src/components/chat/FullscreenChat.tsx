@@ -30,6 +30,8 @@ interface FullscreenChatProps {
   isLoadingHistory: boolean;
   isSending: boolean;
   error: string | null;
+  canRetry?: boolean;
+  onRetry?: () => void;
   onSelectConversation: (id: string) => void;
   onNewConversation: () => void;
   onDeleteConversation: (id: string) => void;
@@ -53,6 +55,8 @@ export const FullscreenChat: React.FC<FullscreenChatProps> = ({
   isLoadingHistory,
   isSending,
   error,
+  canRetry,
+  onRetry,
   onSelectConversation,
   onNewConversation,
   onDeleteConversation,
@@ -239,6 +243,8 @@ export const FullscreenChat: React.FC<FullscreenChatProps> = ({
             isLoadingHistory={isLoadingHistory}
             isSending={isSending}
             error={error}
+            canRetry={canRetry}
+            onRetry={onRetry}
             onSelectPrompt={onSendMessage}
             onDismissError={onDismissError}
           />

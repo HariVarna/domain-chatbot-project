@@ -36,6 +36,7 @@ function initSchema(db: DatabaseSync): void {
       conversation_id TEXT NOT NULL,
       role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
       content TEXT NOT NULL,
+      metadata_json TEXT,
       created_at TEXT NOT NULL,
       FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
     );
@@ -46,4 +47,11 @@ function initSchema(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_conversations_updated
       ON conversations(updated_at DESC);
   `);
+
+  // Safe migration for Phase 01 databases lacking metadata_json
+  const columns = db.prepare(`PRAGMA table_info(messages)`).all() as Array<{ name: string }>;
+  const hasMetadata = columns.some((c) => c.name === 'metadata_json');
+  if (!hasMetadata) {
+    db.exec(`ALTER TABLE messages ADD COLUMN metadata_json TEXT;`);
+  }
 }
