@@ -13,6 +13,11 @@ interface MountedWidget {
 
 let activeInstance: MountedWidget | null = null;
 
+function normalizeApiUrl(rawUrl: string): string {
+  const trimmed = rawUrl.replace(/\/+$/, '');
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+}
+
 export function initGameNexusWidget(config?: Partial<GameNexusWidgetConfig>): void {
   if (activeInstance) {
     destroyGameNexusWidget();
@@ -63,22 +68,39 @@ window.GameNexusAI = {
   destroy: destroyGameNexusWidget,
 };
 
-// Auto-initialize if script tag provides data-auto-init="true"
+// Auto-initialize unless explicitly disabled with data-auto-init="false"
 if (typeof document !== 'undefined') {
   const currentScript = document.currentScript as HTMLScriptElement | null;
-  if (currentScript?.dataset.autoInit === 'true') {
-    const apiBaseUrl = currentScript.dataset.apiUrl;
+  if (currentScript && currentScript.dataset.autoInit !== 'false') {
+    const rawApiUrl = currentScript.dataset.apiUrl;
+    const derivedOrigin = currentScript.src ? new URL(currentScript.src).origin : window.location.origin;
+    const apiBaseUrl = rawApiUrl ? normalizeApiUrl(rawApiUrl) : `${derivedOrigin}/api`;
+
     const position = currentScript.dataset.position as
       | 'bottom-right'
       | 'bottom-left'
       | undefined;
+    const theme = currentScript.dataset.theme as 'dark' | 'light' | undefined;
     const brandName = currentScript.dataset.brandName;
+    const logoUrl = currentScript.dataset.logoUrl;
+    const primaryColor = currentScript.dataset.primaryColor;
+    const secondaryColor = currentScript.dataset.secondaryColor;
+    const welcomeMessage = currentScript.dataset.welcomeMessage;
+    const defaultOpen = currentScript.dataset.defaultOpen === 'true';
+    const zIndex = currentScript.dataset.zIndex ? Number(currentScript.dataset.zIndex) : undefined;
 
     const boot = () =>
       initGameNexusWidget({
-        ...(apiBaseUrl ? { apiBaseUrl } : {}),
+        apiBaseUrl,
         ...(position ? { position } : {}),
+        ...(theme ? { theme } : {}),
         ...(brandName ? { brandName } : {}),
+        ...(logoUrl ? { logoUrl } : {}),
+        ...(primaryColor ? { primaryColor } : {}),
+        ...(secondaryColor ? { secondaryColor } : {}),
+        ...(welcomeMessage ? { welcomeMessage } : {}),
+        ...(defaultOpen ? { defaultOpen } : {}),
+        ...(Number.isFinite(zIndex) ? { zIndex } : {}),
       });
 
     if (document.readyState === 'loading') {

@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameNexusWidget } from '../components/chat/GameNexusWidget';
+import { destroyGameNexusWidget, initGameNexusWidget } from '../widget/embed';
 
 const mockPrompts = [
   {
@@ -133,5 +134,46 @@ describe('GameNexusWidget (Phase 02 Streaming & Cards)', () => {
     });
     const miniDialog = screen.getByRole('dialog', { name: /mini chat/i });
     expect(within(miniDialog).getByText(/deep turn-based RPG storytelling/i)).toBeInTheDocument();
+  });
+
+  it('supports custom branding, light theme, and mobile sidebar toggle', async () => {
+    const user = userEvent.setup();
+    render(
+      <GameNexusWidget
+        config={{
+          brandName: 'StoreBot Pro',
+          theme: 'light',
+          welcomeMessage: 'Custom store greeting!',
+          defaultOpen: true,
+        }}
+      />
+    );
+
+    const root = document.querySelector('.gn-widget-root');
+    expect(root).toHaveAttribute('data-theme', 'light');
+    expect(await screen.findByText('Custom store greeting!')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /expand to fullscreen/i }));
+    const sidebarBtn = screen.getByRole('button', { name: /toggle conversation sidebar/i });
+    await user.click(sidebarBtn);
+    expect(screen.getAllByRole('button', { name: /close sidebar/i }).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('mounts and unmounts cleanly inside an isolated Shadow DOM', async () => {
+    act(() => {
+      initGameNexusWidget({ apiBaseUrl: 'https://api.example.com/api', theme: 'dark' });
+    });
+    const host = document.getElementById('gamenexus-ai-widget-host');
+    expect(host).not.toBeNull();
+    expect(host?.shadowRoot).not.toBeNull();
+
+    await waitFor(() => {
+      expect(host?.shadowRoot?.querySelector('[aria-label*="Open GameNexus AI"]')).not.toBeNull();
+    });
+
+    act(() => {
+      destroyGameNexusWidget();
+    });
+    expect(document.getElementById('gamenexus-ai-widget-host')).toBeNull();
   });
 });

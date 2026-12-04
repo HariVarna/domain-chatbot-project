@@ -16,6 +16,7 @@ export const GameNexusWidget: React.FC<GameNexusWidgetProps> = ({ config }) => {
   const chat = useChatSession({
     apiBaseUrl: resolved.apiBaseUrl,
     defaultOpen: resolved.defaultOpen,
+    customSuggestedPrompts: resolved.suggestedPrompts,
   });
 
   useEffect(() => {
@@ -33,7 +34,16 @@ export const GameNexusWidget: React.FC<GameNexusWidgetProps> = ({ config }) => {
   }, [chat]);
 
   return (
-    <div className="gn-widget-root">
+    <div
+      className="gn-widget-root"
+      data-theme={resolved.theme}
+      style={
+        {
+          '--gn-primary': resolved.primaryColor,
+          '--gn-secondary': resolved.secondaryColor,
+        } as React.CSSProperties
+      }
+    >
       <AnimatePresence>
         {chat.viewMode === 'mini' && (
           <MiniChatWindow
@@ -95,6 +105,9 @@ export const GameNexusWidget: React.FC<GameNexusWidgetProps> = ({ config }) => {
           position={resolved.position}
           zIndex={resolved.zIndex}
           brandName={resolved.brandName}
+          logoUrl={resolved.logoUrl}
+          primaryColor={resolved.primaryColor}
+          secondaryColor={resolved.secondaryColor}
           onClick={chat.toggleLauncher}
         />
       )}

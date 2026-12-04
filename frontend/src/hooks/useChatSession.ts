@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ChatMessage,
   Conversation,
@@ -11,10 +11,16 @@ export type ChatViewMode = 'closed' | 'mini' | 'fullscreen';
 interface UseChatSessionOptions {
   apiBaseUrl: string;
   defaultOpen?: boolean;
+  customSuggestedPrompts?: SuggestedPrompt[];
 }
 
-export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessionOptions) {
+export function useChatSession({
+  apiBaseUrl,
+  defaultOpen = false,
+  customSuggestedPrompts,
+}: UseChatSessionOptions) {
   const api = useMemo(() => new ChatApiClient(apiBaseUrl), [apiBaseUrl]);
+  const abortRef = useRef<AbortController | null>(null);
 
   const [viewMode, setViewMode] = useState<ChatViewMode>(defaultOpen ? 'mini' : 'closed');
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -46,6 +52,9 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
 
   useEffect(() => {
     void loadInitialData();
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [loadInitialData]);
 
   const openMini = useCallback(() => setViewMode('mini'), []);
@@ -58,10 +67,12 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
   }, []);
 
   const startNewConversation = useCallback(() => {
+    abortRef.current?.abort();
     setActiveConversationId(null);
     setMessages([]);
     setError(null);
     setLastFailedMessage(null);
+    setIsSending(false);
   }, []);
 
   const selectConversation = useCallback(
@@ -69,13 +80,18 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
       if (conversationId === activeConversationId && messages.length > 0) {
         return;
       }
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       setIsLoadingHistory(true);
       setError(null);
       try {
-        const data = await api.getConversation(conversationId);
+        const data = await api.getConversation(conversationId, controller.signal);
         setActiveConversationId(data.conversation.id);
         setMessages(data.messages);
       } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
         setError(err instanceof Error ? err.message : 'Failed to load conversation');
       } finally {
         setIsLoadingHistory(false);
@@ -123,8 +139,15 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
 
       setMessages((prev) => [...prev, optimisticUserMsg]);
 
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       try {
-        await api.sendMessageStream(trimmed, activeConversationId ?? undefined, (event) => {
+        await api.sendMessageStream(
+          trimmed,
+          activeConversationId ?? undefined,
+          (event) => {
           if (event.type === 'meta') {
             setIsOnline(true);
             if (event.conversation) {
@@ -180,8 +203,13 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
           } else if (event.type === 'error') {
             throw new Error(event.error || 'Streaming failed');
           }
-        });
+        },
+        controller.signal
+        );
       } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
         setMessages((prev) =>
           prev.filter((m) => m.id !== tempUserId && m.id !== tempAssistantId)
         );
@@ -216,13 +244,18 @@ export function useChatSession({ apiBaseUrl, defaultOpen = false }: UseChatSessi
     [conversations, activeConversationId]
   );
 
+  const effectivePrompts =
+    customSuggestedPrompts && customSuggestedPrompts.length > 0
+      ? customSuggestedPrompts
+      : suggestedPrompts;
+
   return {
     viewMode,
     conversations,
     activeConversation,
     activeConversationId,
     messages,
-    suggestedPrompts,
+    suggestedPrompts: effectivePrompts,
     isLoadingHistory,
     isSending,
     error,

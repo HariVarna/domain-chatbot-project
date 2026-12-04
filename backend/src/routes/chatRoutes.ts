@@ -8,6 +8,7 @@ import {
 } from '@gamenexus/shared';
 import type { ChatRepository } from '../db/chatRepository.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import { sanitizeText } from '../middleware/security.js';
 import type { ChatOrchestrator } from '../services/chatOrchestrator.js';
 import type { CheapSharkService } from '../services/providers/cheapSharkService.js';
 import type { GameCatalogService } from '../services/providers/gameCatalogService.js';
@@ -53,7 +54,8 @@ export function createChatRouter(
   router.post('/conversations', (req, res, next) => {
     try {
       const body = CreateConversationRequestSchema.parse(req.body ?? {});
-      const conversation = repository.createConversation(body.title ?? 'New Gaming Session');
+      const title = body.title ? sanitizeText(body.title) : 'New Gaming Session';
+      const conversation = repository.createConversation(title || 'New Gaming Session');
       res.status(201).json({ conversation });
     } catch (error) {
       next(error);
@@ -87,12 +89,16 @@ export function createChatRouter(
   router.post('/messages', async (req, res, next) => {
     try {
       const parsed = SendMessageRequestSchema.parse(req.body);
-      const conversation = ensureConversation(repository, orchestrator, parsed.conversationId, parsed.message);
+      const cleanMessage = sanitizeText(parsed.message);
+      if (!cleanMessage) {
+        throw new HttpError(400, 'Message cannot be empty');
+      }
+      const conversation = ensureConversation(repository, orchestrator, parsed.conversationId, cleanMessage);
 
       const historyBefore = repository.getConversationWithMessages(conversation.id)?.messages ?? [];
-      const userMessage = repository.addMessage(conversation.id, 'user', parsed.message);
+      const userMessage = repository.addMessage(conversation.id, 'user', cleanMessage);
 
-      const reply = await orchestrator.generateResponse(parsed.message, historyBefore);
+      const reply = await orchestrator.generateResponse(cleanMessage, historyBefore);
       const assistantMessage = repository.addMessage(
         conversation.id,
         'assistant',
@@ -115,10 +121,14 @@ export function createChatRouter(
   router.post('/messages/stream', async (req, res, next) => {
     try {
       const parsed = SendMessageRequestSchema.parse(req.body);
-      const conversation = ensureConversation(repository, orchestrator, parsed.conversationId, parsed.message);
+      const cleanMessage = sanitizeText(parsed.message);
+      if (!cleanMessage) {
+        throw new HttpError(400, 'Message cannot be empty');
+      }
+      const conversation = ensureConversation(repository, orchestrator, parsed.conversationId, cleanMessage);
 
       const historyBefore = repository.getConversationWithMessages(conversation.id)?.messages ?? [];
-      const userMessage = repository.addMessage(conversation.id, 'user', parsed.message);
+      const userMessage = repository.addMessage(conversation.id, 'user', cleanMessage);
 
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -130,7 +140,7 @@ export function createChatRouter(
       };
 
       try {
-        const reply = await orchestrator.streamResponse(parsed.message, historyBefore, {
+        const reply = await orchestrator.streamResponse(cleanMessage, historyBefore, {
           onMeta: (metadata) => {
             writeEvent({
               type: 'meta',

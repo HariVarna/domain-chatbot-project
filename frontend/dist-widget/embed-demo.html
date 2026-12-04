@@ -27,15 +27,16 @@
     <p>
       This host page has intentionally aggressive light-mode CSS (Georgia serif,
       red square buttons). The GameNexus AI widget in the bottom-right corner
-      renders inside a Shadow DOM and remains completely isolated.
+      renders inside an isolated Shadow DOM.
     </p>
     <button type="button" onclick="alert('Host button clicked!')">Host Store Button</button>
 
     <script
       src="/gamenexus-widget.js"
-      data-auto-init="true"
-      data-api-url="http://localhost:4000/api"
+      data-api-url="http://localhost:4000"
+      data-theme="dark"
       data-position="bottom-right"
+      data-brand-name="GameNexus AI"
     ></script>
   </body>
 </html>

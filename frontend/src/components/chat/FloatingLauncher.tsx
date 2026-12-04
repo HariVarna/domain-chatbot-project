@@ -8,6 +8,9 @@ interface FloatingLauncherProps {
   position: 'bottom-right' | 'bottom-left';
   zIndex: number;
   brandName: string;
+  logoUrl?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
   onClick: () => void;
 }
 
@@ -16,6 +19,9 @@ export const FloatingLauncher: React.FC<FloatingLauncherProps> = ({
   position,
   zIndex,
   brandName,
+  logoUrl,
+  primaryColor = '#7c3aed',
+  secondaryColor = '#2563eb',
   onClick,
 }) => {
   const posClass =
@@ -33,7 +39,10 @@ export const FloatingLauncher: React.FC<FloatingLauncherProps> = ({
         whileHover={{ scale: 1.06 }}
         whileTap={{ scale: 0.94 }}
         transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-        className="gn-launcher-glow relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B14] cursor-pointer"
+        style={{
+          background: `linear-gradient(135deg, ${primaryColor}, ${secondaryColor})`,
+        }}
+        className="gn-launcher-glow relative flex h-14 w-14 items-center justify-center rounded-full text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#070B14] cursor-pointer"
       >
         <AnimatePresence mode="wait" initial={false}>
           {isOpen ? (
@@ -56,7 +65,7 @@ export const FloatingLauncher: React.FC<FloatingLauncherProps> = ({
               transition={{ duration: 0.15 }}
               className="flex items-center justify-center"
             >
-              <GameNexusLogo size={28} />
+              <GameNexusLogo size={28} logoUrl={logoUrl} />
             </motion.span>
           )}
         </AnimatePresence>

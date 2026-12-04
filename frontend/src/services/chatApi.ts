@@ -83,8 +83,10 @@ export class ChatApiClient {
     return data.conversation;
   }
 
-  async getConversation(id: string): Promise<ConversationWithMessages> {
-    return this.request<ConversationWithMessages>(`/conversations/${encodeURIComponent(id)}`);
+  async getConversation(id: string, signal?: AbortSignal): Promise<ConversationWithMessages> {
+    return this.request<ConversationWithMessages>(`/conversations/${encodeURIComponent(id)}`, {
+      signal,
+    });
   }
 
   async deleteConversation(id: string): Promise<void> {
@@ -106,7 +108,8 @@ export class ChatApiClient {
   async sendMessageStream(
     message: string,
     conversationId: string | undefined,
-    onEvent: (event: StreamChunkEvent) => void
+    onEvent: (event: StreamChunkEvent) => void,
+    signal?: AbortSignal
   ): Promise<void> {
     let response: Response;
     try {
@@ -117,8 +120,12 @@ export class ChatApiClient {
           message,
           ...(conversationId ? { conversationId } : {}),
         }),
+        signal,
       });
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw err;
+      }
       throw new ApiError(
         'Unable to reach GameNexus AI server. Please check that the backend is running.'
       );

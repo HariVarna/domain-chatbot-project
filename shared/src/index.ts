@@ -164,16 +164,26 @@ export interface StreamChunkEvent {
 }
 
 export interface GameNexusWidgetConfig {
-  /** Base URL for the GameNexus AI backend API (e.g. "http://localhost:4000/api") */
+  /** Base URL for the GameNexus AI backend API (e.g. "https://api.example.com/api") */
   apiBaseUrl: string;
   /** Position of the floating launcher */
   position?: 'bottom-right' | 'bottom-left';
   /** Brand title displayed in the header */
   brandName?: string;
+  /** Optional custom logo image URL */
+  logoUrl?: string;
+  /** Primary accent color (hex, e.g. "#7c3aed") */
+  primaryColor?: string;
+  /** Secondary accent color (hex, e.g. "#2563eb") */
+  secondaryColor?: string;
+  /** Color theme for the widget */
+  theme?: 'dark' | 'light';
   /** Subtitle / status text */
   statusText?: string;
   /** Initial greeting shown in empty conversations */
   welcomeMessage?: string;
+  /** Optional custom suggested prompts */
+  suggestedPrompts?: SuggestedPrompt[];
   /** Accent theme preset */
   accentPreset?: 'purple-blue' | 'electric-cyan';
   /** Start with chat window open */

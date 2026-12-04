@@ -3,9 +3,29 @@ import React from 'react';
 interface GameNexusLogoProps {
   size?: number;
   className?: string;
+  logoUrl?: string;
+  alt?: string;
 }
 
-export const GameNexusLogo: React.FC<GameNexusLogoProps> = ({ size = 24, className = '' }) => {
+export const GameNexusLogo: React.FC<GameNexusLogoProps> = ({
+  size = 24,
+  className = '',
+  logoUrl,
+  alt = 'GameNexus AI Logo',
+}) => {
+  if (logoUrl) {
+    return (
+      <img
+        src={logoUrl}
+        alt={alt}
+        width={size}
+        height={size}
+        loading="lazy"
+        className={`rounded-md object-contain ${className}`}
+      />
+    );
+  }
+
   return (
     <svg
       width={size}

@@ -6,6 +6,7 @@ import { GameCatalogService } from '../services/providers/gameCatalogService.js'
 import { IgdbService } from '../services/providers/igdbService.js';
 import { RawgService } from '../services/providers/rawgService.js';
 import { SteamService } from '../services/providers/steamService.js';
+import { TtlCache } from '../utils/ttlCache.js';
 
 describe('Intent Router', () => {
   it('classifies gaming and out-of-scope queries accurately', () => {
@@ -125,5 +126,91 @@ describe('GameNexus AI Phase 02 Backend API', () => {
 
     const del = await request(app).delete(`/api/conversations/${r1.body.conversation.id}`);
     expect(del.status).toBe(204);
+  });
+});
+
+describe('Phase 03 Security, Rate Limiting, Caching & Token Refresh', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('enforces rate limits, security headers, and oversized payload protection', async () => {
+    const { app, closeDb } = createApp({
+      dbPath: ':memory:',
+      corsOrigin: '*',
+      enableIgdb: false,
+      enableRawg: false,
+      enableSteam: false,
+      enableCheapShark: false,
+      enableGamerPower: false,
+      rateLimitWindowMs: 60_000,
+      rateLimitMaxRequests: 2,
+    });
+
+    try {
+      const res1 = await request(app).post('/api/messages').send({ message: 'Hi GameNexus' });
+      expect(res1.status).toBe(201);
+      expect(res1.headers['x-content-type-options']).toBe('nosniff');
+      expect(res1.headers['x-frame-options']).toBe('DENY');
+
+      const res2 = await request(app).post('/api/messages').send({ message: 'Best RPG?' });
+      expect(res2.status).toBe(201);
+
+      const res3 = await request(app).post('/api/messages').send({ message: 'Third request' });
+      expect(res3.status).toBe(429);
+      expect(res3.headers['retry-after']).toBeDefined();
+
+      const oversized = await request(app)
+        .post('/api/conversations')
+        .send({ title: 'A'.repeat(75_000) });
+      expect(oversized.status).toBe(413);
+    } finally {
+      closeDb();
+    }
+  });
+
+  it('evicts expired and excess entries in TtlCache', async () => {
+    const cache = new TtlCache<string>(50, 2);
+    cache.set('k1', 'v1');
+    cache.set('k2', 'v2');
+    cache.set('k3', 'v3');
+    expect(cache.size()).toBe(2);
+    expect(cache.get('k1')).toBeUndefined();
+    expect(cache.get('k3')).toBe('v3');
+
+    await new Promise((r) => setTimeout(r, 70));
+    expect(cache.get('k3')).toBeUndefined();
+  });
+
+  it('acquires Twitch OAuth token and refreshes on 401 in IgdbService', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    fetchSpy
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ access_token: 'tok-1', expires_in: 3600, token_type: 'bearer' }), {
+          status: 200,
+        })
+      )
+      .mockResolvedValueOnce(new Response('Unauthorized', { status: 401 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ access_token: 'tok-2', expires_in: 3600, token_type: 'bearer' }), {
+          status: 200,
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ id: 1942, name: 'The Witcher 3: Wild Hunt' }]), {
+          status: 200,
+        })
+      );
+
+    const igdb = new IgdbService({
+      enabled: true,
+      clientId: 'test-id',
+      clientSecret: 'test-secret',
+    });
+
+    const games = await igdb.searchGames('Witcher 3', 1);
+    expect(games).toHaveLength(1);
+    expect(games[0].title).toBe('The Witcher 3: Wild Hunt');
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
   });
 });

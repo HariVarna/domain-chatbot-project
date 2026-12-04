@@ -1,65 +1,50 @@
-# GameNexus AI — Phase 01
+# GameNexus AI
 
-A standalone and embeddable gaming-focused AI chatbot built with React, TypeScript, Vite, Tailwind CSS, Framer Motion, Node.js, Express, SQLite, and Zod.
+A production-ready, gaming-specialist AI chatbot and embeddable Shadow DOM widget designed for standalone use or integration into any Universal Game Store website.
 
-## Architecture
+## Features
 
-- **`shared/`**: Shared TypeScript interfaces and Zod request/response schemas (`@gamenexus/shared`).
-- **`backend/`**: Express + TypeScript API server with SQLite (`node:sqlite`) persistence and a domain-focused `MockAiService`.
-- **`frontend/`**: React + Vite + Tailwind CSS + Framer Motion UI supporting:
-  - **Standalone mode** (`src/main.tsx` -> `src/App.tsx`)
-  - **Embeddable Shadow DOM widget mode** (`src/widget/embed.tsx` -> `dist-widget/gamenexus-widget.js`)
+- **Gaming-Only AI Brain**: Powered by Google Gemini (`@google/genai`) with strict gaming-domain system instructions and polite out-of-scope rejection.
+- **Multi-Provider Gaming Knowledge**:
+  - **IGDB** (Twitch OAuth2, 4 req/s rate limit, token refresh)
+  - **RAWG** (optional secondary database)
+  - **Steam Store** (public catalog, pricing, supported OS, PC requirements)
+  - **CheapShark** (public PC deals, discounts, historical lows)
+  - **GamerPower** (public active free game giveaways)
+- **Dual UI Modes**: Floating bottom-right/left launcher -> Mini chat window <-> Fullscreen view with conversation sidebar, without resetting chat state.
+- **Real-Time SSE Streaming & Rich Cards**: Streams responses, renders Markdown, clickable game cards, screenshots, deal cards, giveaway cards, and timestamped source citations.
+- **Shadow DOM Isolation**: Self-contained `gamenexus-widget.js` bundle isolates CSS and DOM from any host website.
+- **Security & Reliability**: Backend-only secrets, Zod validation, IP rate limiting, 64KB payload limit, security headers, `AbortController` request cancellation, and SQLite persistence.
 
-## Quick Start
+## Technology Stack
 
-### 1. Install dependencies
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Framer Motion, Lucide React
+- **Backend**: Node.js (v24+), Express, TypeScript, SQLite (`node:sqlite`), Zod, `@google/genai`
+- **Testing**: Vitest, Supertest, React Testing Library
+
+## Installation
 
 ```bash
 npm install
-```
-
-### 2. Configure environment
-
-Copy `.env.example` to `.env` if you want to customize ports or delays:
-
-```bash
 cp .env.example .env
 ```
 
-### 3. Run in development
-
-Starts both the backend (`http://localhost:4000`) and frontend (`http://localhost:5173`):
+## Development Commands
 
 ```bash
+# Start both backend (:4000) and frontend (:5173)
 npm run dev
-```
 
-### 4. Run tests & typecheck
-
-```bash
+# Run typechecking across shared, backend, and frontend
 npm run typecheck
+
+# Run automated tests
 npm run test
-```
 
-### 5. Production build
-
-Builds `shared`, `backend`, `frontend` (standalone), and `frontend` (embeddable Shadow DOM widget):
-
-```bash
+# Build all workspaces + embeddable widget bundle
 npm run build
 ```
 
-## Embedding Into a Host Website
+## Configuration & API Setup
 
-After running `npm run build:widget`, include `frontend/dist-widget/gamenexus-widget.js` on any host page:
-
-```html
-<script
-  src="/gamenexus-widget.js"
-  data-auto-init="true"
-  data-api-url="http://localhost:4000/api"
-  data-position="bottom-right"
-></script>
-```
-
-Or initialize programmatically via `window.GameNexusAI.init({ apiBaseUrl: '...' })`. Styles and DOM are isolated inside an open ShadowRoot.
+See [API_SETUP_GUIDE.md](./API_SETUP_GUIDE.md) for Gemini, IGDB/Twitch, RAWG, and optional provider configuration, [EMBEDDING_GUIDE.md](./EMBEDDING_GUIDE.md) for host website integration, and [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md) for production hosting.

@@ -7,12 +7,40 @@
     --gn-bg-surface: #0f1626;
     --gn-bg-elevated: #161f33;
     --gn-border: rgba(148, 163, 184, 0.14);
-    --gn-purple: #8b5cf6;
-    --gn-blue: #3b82f6;
-    --gn-cyan: #06b6d4;
+    --gn-primary: #7c3aed;
+    --gn-secondary: #2563eb;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     color-scheme: dark;
   }
+}
+
+.gn-widget-root[data-theme="light"] {
+  color-scheme: light;
+}
+
+.gn-widget-root[data-theme="light"] [role="dialog"] {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+.gn-widget-root[data-theme="light"] header {
+  background: linear-gradient(to right, #f1f5f9, #e2e8f0) !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+.gn-widget-root[data-theme="light"] header h2 {
+  color: #0f172a !important;
+}
+
+.gn-widget-root[data-theme="light"] form {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+
+.gn-widget-root[data-theme="light"] textarea {
+  color: #0f172a !important;
 }
 
 .gn-font-display {

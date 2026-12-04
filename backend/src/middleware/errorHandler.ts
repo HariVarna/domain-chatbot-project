@@ -32,6 +32,18 @@ export function errorHandler(
     return;
   }
 
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'type' in err &&
+    (err as { type?: string }).type === 'entity.too.large'
+  ) {
+    res.status(413).json({
+      error: 'Request payload is too large',
+    });
+    return;
+  }
+
   console.error('[GameNexus API Error]', err);
   res.status(500).json({
     error: 'An unexpected server error occurred. Please try again.',
