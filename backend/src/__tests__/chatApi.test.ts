@@ -2,7 +2,9 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
 import { detectIntent } from '../services/intentRouter.js';
+import { CheapSharkService } from '../services/providers/cheapSharkService.js';
 import { GameCatalogService } from '../services/providers/gameCatalogService.js';
+import { GamerPowerService } from '../services/providers/gamerPowerService.js';
 import { IgdbService } from '../services/providers/igdbService.js';
 import { RawgService } from '../services/providers/rawgService.js';
 import { SteamService } from '../services/providers/steamService.js';
@@ -212,5 +214,106 @@ describe('Phase 03 Security, Rate Limiting, Caching & Token Refresh', () => {
     expect(games).toHaveLength(1);
     expect(games[0].title).toBe('The Witcher 3: Wild Hunt');
     expect(fetchSpy).toHaveBeenCalledTimes(4);
+  });
+
+  it('handles Steam cc=in pricing, is_free, and unavailable/incomplete responses', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    fetchSpy
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            '1091500': {
+              success: true,
+              data: {
+                steam_appid: 1091500,
+                name: 'Cyberpunk 2077',
+                price_overview: { currency: 'INR', final_formatted: '₹ 2,999', discount_percent: 0 },
+              },
+            },
+          }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ '999999999': { success: false } }), { status: 200 })
+      );
+
+    const steam = new SteamService({ enabled: true, countryCode: 'in', language: 'english' });
+    const game = await steam.getGameById('1091500');
+    expect(game?.priceInfo?.currency).toBe('INR');
+    expect(game?.priceInfo?.finalFormatted).toBe('₹ 2,999');
+    expect(fetchSpy.mock.calls[0][0]).toContain('cc=in');
+
+    const missing = await steam.getGameById('999999999');
+    expect(missing).toBeNull();
+  });
+
+  it('handles CheapShark stores, game details, and provider downtime gracefully', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    fetchSpy
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            { storeID: '1', storeName: 'Steam', isActive: 1 },
+            { storeID: '99', storeName: 'InactiveStore', isActive: 0 },
+          ]),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }));
+
+    const cs = new CheapSharkService({ enabled: true });
+    const stores = await cs.getStores();
+    expect(stores).toHaveLength(1);
+    expect(stores[0].storeName).toBe('Steam');
+
+    await expect(cs.getGameDetails('612')).rejects.toThrow(/HTTP 503/);
+  });
+
+  it('filters expired GamerPower giveaways and handles empty status:0 responses', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    fetchSpy
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              id: 1,
+              title: 'Active Game',
+              worth: '$9.99',
+              platforms: 'PC, Steam',
+              type: 'Game',
+              end_date: '2099-12-31 23:59:00',
+              open_giveaway_url: 'https://www.gamerpower.com/open/active-game',
+              thumbnail: 'https://www.gamerpower.com/thumb.jpg',
+              status: 'Active',
+            },
+            {
+              id: 2,
+              title: 'Expired Game',
+              worth: '$19.99',
+              platforms: 'PC',
+              type: 'Game',
+              end_date: '2020-01-01 00:00:00',
+              open_giveaway_url: 'https://www.gamerpower.com/open/expired',
+              status: 'Active',
+            },
+          ]),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ status: 0, status_message: 'No active giveaways' }), {
+          status: 200,
+        })
+      );
+
+    const gp = new GamerPowerService({ enabled: true });
+    const active = await gp.getActiveGiveaways(5, 'steam', 'game');
+    expect(active).toHaveLength(1);
+    expect(active[0].title).toBe('Active Game');
+    expect(active[0].thumbnail).toBe('https://www.gamerpower.com/thumb.jpg');
+
+    const empty = await gp.getActiveGiveaways(5, 'ps5', 'loot');
+    expect(empty).toEqual([]);
   });
 });

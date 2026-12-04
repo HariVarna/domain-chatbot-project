@@ -38,6 +38,20 @@ GameNexus AI keeps all API keys strictly on the backend. Never expose `GEMINI_AP
 ## 4. Keyless Public Providers (Enabled by Default)
 
 These providers require **no API key** and are enabled by default:
-- `ENABLE_STEAM=true` — Steam Store search & app details.
-- `ENABLE_CHEAPSHARK=true` — PC game deals & price comparisons.
-- `ENABLE_GAMERPOWER=true` — Active free game giveaways.
+
+```env
+ENABLE_STEAM=true
+STEAM_COUNTRY_CODE=in
+STEAM_LANGUAGE=english
+
+ENABLE_CHEAPSHARK=true
+CHEAPSHARK_BASE_URL=https://www.cheapshark.com/api/1.0
+
+ENABLE_GAMERPOWER=true
+GAMERPOWER_BASE_URL=https://www.gamerpower.com/api
+```
+
+### Endpoint Limitations & Commercial Usage Notes
+- **Steam Store (`appdetails` / `storesearch`)**: Undocumented public storefront endpoint; subject to undocumented rate limits and occasional incomplete metadata (handled with graceful fallbacks). Respect Valve's Steam Subscriber Agreement and storefront attribution.
+- **CheapShark (`/api/1.0`)**: Requires a descriptive `User-Agent` header (configured in `httpClient.ts`) and rate-limited client requests (2 req/sec). Preserve original CheapShark redirect deal URLs; review CheapShark's terms for commercial affiliate usage.
+- **GamerPower (`/api/giveaways`)**: Public giveaway feed; subject to fair-use caching (5-minute TTL). Always preserve original giveaway URLs and credit GamerPower.

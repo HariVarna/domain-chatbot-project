@@ -13,8 +13,12 @@ const { app, closeDb } = createApp({
   enableIgdb: env.ENABLE_IGDB,
   enableRawg: env.ENABLE_RAWG,
   enableSteam: env.ENABLE_STEAM,
+  steamCountryCode: env.STEAM_COUNTRY_CODE,
+  steamLanguage: env.STEAM_LANGUAGE,
   enableCheapShark: env.ENABLE_CHEAPSHARK,
+  cheapSharkBaseUrl: env.CHEAPSHARK_BASE_URL,
   enableGamerPower: env.ENABLE_GAMERPOWER,
+  gamerPowerBaseUrl: env.GAMERPOWER_BASE_URL,
 });
 
 const server = app.listen(env.PORT, () => {

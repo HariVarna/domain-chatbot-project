@@ -12,6 +12,7 @@ import { sanitizeText } from '../middleware/security.js';
 import type { ChatOrchestrator } from '../services/chatOrchestrator.js';
 import type { CheapSharkService } from '../services/providers/cheapSharkService.js';
 import type { GameCatalogService } from '../services/providers/gameCatalogService.js';
+import type { GamerPowerService } from '../services/providers/gamerPowerService.js';
 
 export interface ProviderStatusSnapshot {
   gemini: boolean;
@@ -27,6 +28,7 @@ export function createChatRouter(
   orchestrator: ChatOrchestrator,
   catalog: GameCatalogService,
   cheapShark: CheapSharkService,
+  gamerPower: GamerPowerService,
   providerStatus: () => ProviderStatusSnapshot
 ): Router {
   const router = Router();
@@ -247,6 +249,41 @@ export function createChatRouter(
         throw new HttpError(404, 'Game not found');
       }
       res.json({ game });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/providers/cheapshark/stores', async (_req, res, next) => {
+    try {
+      const stores = await cheapShark.getStores();
+      res.json({ stores });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/providers/cheapshark/games/:id', async (req, res, next) => {
+    try {
+      const game = await cheapShark.getGameDetails(req.params.id);
+      if (!game) {
+        throw new HttpError(404, 'CheapShark game not found');
+      }
+      res.json({ game });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/providers/gamerpower/giveaways', async (req, res, next) => {
+    try {
+      const platform = typeof req.query.platform === 'string' ? req.query.platform : undefined;
+      const rawType = typeof req.query.type === 'string' ? req.query.type : 'game';
+      const categoryType =
+        rawType === 'loot' || rawType === 'beta' || rawType === 'all' ? rawType : 'game';
+      const limit = req.query.limit ? Math.min(20, Math.max(1, Number(req.query.limit) || 6)) : 6;
+      const giveaways = await gamerPower.getActiveGiveaways(limit, platform, categoryType);
+      res.json({ giveaways });
     } catch (error) {
       next(error);
     }

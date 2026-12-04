@@ -4,6 +4,8 @@ import { TtlCache } from '../../utils/ttlCache.js';
 
 export interface SteamConfig {
   enabled: boolean;
+  countryCode?: string;
+  language?: string;
   timeoutMs?: number;
 }
 
@@ -25,6 +27,7 @@ interface SteamAppDetailsEntry {
   data?: {
     steam_appid: number;
     name: string;
+    is_free?: boolean;
     short_description?: string;
     header_image?: string;
     developers?: string[];
@@ -52,7 +55,7 @@ interface SteamAppDetailsEntry {
 }
 
 function stripHtml(raw?: string): string | undefined {
-  if (!raw) return undefined;
+  if (!raw || typeof raw !== 'string') return undefined;
   return raw
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/li>/gi, '\n')
@@ -65,8 +68,13 @@ function stripHtml(raw?: string): string | undefined {
 
 export class SteamService {
   private readonly cache = new TtlCache<GameCard[]>(5 * 60 * 1000);
+  private readonly countryCode: string;
+  private readonly language: string;
 
-  constructor(private readonly config: SteamConfig) {}
+  constructor(private readonly config: SteamConfig) {
+    this.countryCode = (config.countryCode || 'in').toLowerCase();
+    this.language = (config.language || 'english').toLowerCase();
+  }
 
   isConfigured(): boolean {
     return this.config.enabled;
@@ -75,14 +83,14 @@ export class SteamService {
   async searchGames(query: string, limit = 5): Promise<GameCard[]> {
     if (!this.isConfigured()) return [];
 
-    const cacheKey = `search:${query.toLowerCase()}:${limit}`;
+    const cacheKey = `search:${this.countryCode}:${query.toLowerCase()}:${limit}`;
     const cached = this.cache.get(cacheKey);
     if (cached) return cached;
 
     const params = new URLSearchParams({
       term: query,
-      l: 'english',
-      cc: 'US',
+      l: this.language,
+      cc: this.countryCode,
     });
 
     const searchRes = await fetchJson<SteamStoreSearchResponse>(
@@ -92,14 +100,14 @@ export class SteamService {
       this.config.timeoutMs ?? 10000
     );
 
-    const items = (searchRes.items ?? []).slice(0, limit);
+    const items = Array.isArray(searchRes?.items) ? searchRes.items.slice(0, limit) : [];
     const detailed = await Promise.all(
       items.map(async (item) => {
         try {
           const detail = await this.getGameById(String(item.id));
           if (detail) return detail;
         } catch {
-          // Fall back to search-level summary if appdetails fails for an item
+          // Graceful fallback to search-level summary if undocumented appdetails fails
         }
         return {
           id: String(item.id),
@@ -119,20 +127,29 @@ export class SteamService {
 
   async getGameById(appId: string): Promise<GameCard | null> {
     if (!this.isConfigured()) return null;
+    if (!/^\d+$/.test(appId)) return null;
 
-    const cacheKey = `id:${appId}`;
+    const cacheKey = `id:${this.countryCode}:${appId}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.length > 0) return cached[0];
 
+    const params = new URLSearchParams({
+      appids: appId,
+      cc: this.countryCode,
+      l: this.language,
+    });
+
     const res = await fetchJson<Record<string, SteamAppDetailsEntry>>(
       'Steam',
-      `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&cc=US&l=english`,
+      `https://store.steampowered.com/api/appdetails?${params.toString()}`,
       {},
       this.config.timeoutMs ?? 10000
     );
 
     const entry = res?.[appId];
-    if (!entry?.success || !entry.data) return null;
+    if (!entry || entry.success !== true || !entry.data) {
+      return null;
+    }
 
     const d = entry.data;
     const platforms: string[] = [];
@@ -140,39 +157,58 @@ export class SteamService {
     if (d.platforms?.mac) platforms.push('macOS');
     if (d.platforms?.linux) platforms.push('Linux');
 
+    const storeUrl = `https://store.steampowered.com/app/${d.steam_appid}`;
+    let priceInfo: GameCard['priceInfo'];
+
+    if (d.price_overview) {
+      priceInfo = {
+        currency: d.price_overview.currency,
+        initialFormatted:
+          d.price_overview.initial_formatted || d.price_overview.final_formatted,
+        finalFormatted: d.price_overview.final_formatted,
+        discountPercent: d.price_overview.discount_percent,
+        storeUrl,
+      };
+    } else if (d.is_free) {
+      priceInfo = {
+        currency: this.countryCode === 'in' ? 'INR' : 'USD',
+        finalFormatted: 'Free to Play',
+        discountPercent: 0,
+        storeUrl,
+      };
+    }
+
     const card: GameCard = {
       id: String(d.steam_appid),
       provider: 'steam',
-      title: d.name,
+      title: d.name || `Steam App ${appId}`,
       summary: stripHtml(d.short_description),
       coverUrl: d.header_image,
-      screenshots: d.screenshots
-        ?.map((s) => s.path_full ?? s.path_thumbnail)
-        .filter((u): u is string => Boolean(u))
-        .slice(0, 4),
+      screenshots: Array.isArray(d.screenshots)
+        ? d.screenshots
+            .map((s) => s.path_full ?? s.path_thumbnail)
+            .filter((u): u is string => Boolean(u))
+            .slice(0, 4)
+        : undefined,
       platforms: platforms.length > 0 ? platforms : ['PC (Steam)'],
-      genres: d.genres?.map((g) => g.description).filter((n): n is string => Boolean(n)),
-      developers: d.developers,
-      publishers: d.publishers,
+      genres: Array.isArray(d.genres)
+        ? d.genres.map((g) => g.description).filter((n): n is string => Boolean(n))
+        : undefined,
+      developers: Array.isArray(d.developers) ? d.developers : undefined,
+      publishers: Array.isArray(d.publishers) ? d.publishers : undefined,
       releaseDate: d.release_date?.date,
-      rating: d.metacritic?.score,
+      rating: typeof d.metacritic?.score === 'number' ? d.metacritic.score : undefined,
       systemRequirements:
-        d.pc_requirements?.minimum || d.pc_requirements?.recommended
+        d.pc_requirements &&
+        (typeof d.pc_requirements.minimum === 'string' ||
+          typeof d.pc_requirements.recommended === 'string')
           ? {
               minimum: stripHtml(d.pc_requirements.minimum),
               recommended: stripHtml(d.pc_requirements.recommended),
             }
           : undefined,
-      priceInfo: d.price_overview
-        ? {
-            currency: d.price_overview.currency,
-            initialFormatted: d.price_overview.initial_formatted || d.price_overview.final_formatted,
-            finalFormatted: d.price_overview.final_formatted,
-            discountPercent: d.price_overview.discount_percent,
-            storeUrl: `https://store.steampowered.com/app/${d.steam_appid}`,
-          }
-        : undefined,
-      url: `https://store.steampowered.com/app/${d.steam_appid}`,
+      priceInfo,
+      url: storeUrl,
       fetchedAt: new Date().toISOString(),
     };
 

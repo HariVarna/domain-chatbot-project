@@ -27,8 +27,12 @@ export interface AppOptions {
   enableIgdb?: boolean;
   enableRawg?: boolean;
   enableSteam?: boolean;
+  steamCountryCode?: string;
+  steamLanguage?: string;
   enableCheapShark?: boolean;
+  cheapSharkBaseUrl?: string;
   enableGamerPower?: boolean;
+  gamerPowerBaseUrl?: string;
   rateLimitWindowMs?: number;
   rateLimitMaxRequests?: number;
 }
@@ -59,16 +63,20 @@ export function createApp(options: AppOptions): { app: Express; closeDb: () => v
 
   const steam = new SteamService({
     enabled: options.enableSteam ?? true,
+    countryCode: options.steamCountryCode ?? 'in',
+    language: options.steamLanguage ?? 'english',
     timeoutMs,
   });
 
   const cheapShark = new CheapSharkService({
     enabled: options.enableCheapShark ?? true,
+    baseUrl: options.cheapSharkBaseUrl,
     timeoutMs,
   });
 
   const gamerPower = new GamerPowerService({
     enabled: options.enableGamerPower ?? true,
+    baseUrl: options.gamerPowerBaseUrl,
     timeoutMs,
   });
 
@@ -101,7 +109,7 @@ export function createApp(options: AppOptions): { app: Express; closeDb: () => v
 
   app.use(
     '/api',
-    createChatRouter(repository, orchestrator, catalog, cheapShark, () => ({
+    createChatRouter(repository, orchestrator, catalog, cheapShark, gamerPower, () => ({
       gemini: gemini.isConfigured(),
       igdb: igdb.isConfigured(),
       rawg: rawg.isConfigured(),

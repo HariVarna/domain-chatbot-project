@@ -32,9 +32,24 @@ const EnvSchema = z.object({
 
   ENABLE_IGDB: boolFlag(true),
   ENABLE_RAWG: boolFlag(false),
+
   ENABLE_STEAM: boolFlag(true),
+  STEAM_COUNTRY_CODE: z.string().trim().min(2).max(5).default('in'),
+  STEAM_LANGUAGE: z.string().trim().min(2).default('english'),
+
   ENABLE_CHEAPSHARK: boolFlag(true),
+  CHEAPSHARK_BASE_URL: z
+    .string()
+    .trim()
+    .url()
+    .default('https://www.cheapshark.com/api/1.0'),
+
   ENABLE_GAMERPOWER: boolFlag(true),
+  GAMERPOWER_BASE_URL: z
+    .string()
+    .trim()
+    .url()
+    .default('https://www.gamerpower.com/api'),
 });
 
 export type EnvConfig = z.infer<typeof EnvSchema>;
