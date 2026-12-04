@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Universal Game Store — Embed Isolation Demo</title>
+    <style>
+      /* Intentionally aggressive host styles to verify Shadow DOM isolation */
+      body {
+        margin: 0;
+        padding: 40px;
+        font-family: Georgia, serif;
+        background: #f4f4f5;
+        color: #18181b;
+      }
+      button {
+        background: #dc2626;
+        color: #fff;
+        padding: 10px 16px;
+        border: 2px solid #000;
+        border-radius: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Universal Game Store (Host Page)</h1>
+    <p>
+      This host page has intentionally aggressive light-mode CSS (Georgia serif,
+      red square buttons). The GameNexus AI widget in the bottom-right corner
+      renders inside a Shadow DOM and remains completely isolated.
+    </p>
+    <button type="button" onclick="alert('Host button clicked!')">Host Store Button</button>
+
+    <script
+      src="/gamenexus-widget.js"
+      data-auto-init="true"
+      data-api-url="http://localhost:4000/api"
+      data-position="bottom-right"
+    ></script>
+  </body>
+</html>

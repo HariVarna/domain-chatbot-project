@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@layer base {
+  :host,
+  :root {
+    --gn-bg-base: #070b14;
+    --gn-bg-surface: #0f1626;
+    --gn-bg-elevated: #161f33;
+    --gn-border: rgba(148, 163, 184, 0.14);
+    --gn-purple: #8b5cf6;
+    --gn-blue: #3b82f6;
+    --gn-cyan: #06b6d4;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color-scheme: dark;
+  }
+}
+
+.gn-font-display {
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+}
+
+.gn-launcher-glow {
+  box-shadow:
+    0 10px 28px -6px rgba(99, 102, 241, 0.45),
+    0 0 0 1px rgba(139, 92, 246, 0.35);
+}
+
+.gn-launcher-glow:hover {
+  box-shadow:
+    0 14px 34px -6px rgba(59, 130, 246, 0.55),
+    0 0 0 1px rgba(139, 92, 246, 0.55);
+}
+
+.gn-window-shadow {
+  box-shadow:
+    0 24px 60px -12px rgba(2, 6, 23, 0.85),
+    0 0 0 1px rgba(148, 163, 184, 0.14);
+}
+
+.gn-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.gn-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.gn-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+
+.gn-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.38);
+}
